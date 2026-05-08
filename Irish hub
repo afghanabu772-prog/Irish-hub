@@ -1,0 +1,515 @@
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+local TextChatService = game:GetService("TextChatService")
+local ContextActionService = game:GetService("ContextActionService")
+
+local lp = Players.LocalPlayer
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "IrishHub_Official"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+local COLORS = {
+    MainBG = Color3.fromRGB(11, 14, 20),
+    TabBG = Color3.fromRGB(15, 20, 28),
+    Border = Color3.fromRGB(0, 170, 0),
+    TextActive = Color3.fromRGB(0, 170, 0),
+    TextInactive = Color3.fromRGB(140, 140, 140),
+    RowBG = Color3.fromRGB(18, 24, 35)
+}
+
+local function create(class, props)
+    local obj = Instance.new(class)
+    for k, v in pairs(props) do 
+        if k ~= "Parent" then 
+            obj[k] = v 
+        end 
+    end
+    obj.Parent = props.Parent
+    return obj
+end
+
+local configFile = "Irish_Hub_Duels_config.json"
+local Config = {}
+local ToggleStates = {}
+local LockUIMove = false
+local Keybinds = {}
+
+local ToggleIcon, MainFrame, AntiRagdoll, SpeedCustomizer, XrayBase, NoAnim, PlayerESP, InfiniteJump, AutoPlay, AutoTp, BatAimbot, AutoSteal, WalkFling, NoPlayerCollision, AutoBat, AutoMedusa, Drop, ManualTp, Float, Taunt, SpeedVisual, Fov, TpDown, LaggerV2
+
+local PLOT3_POS = Vector3.new(-476.7524719238281, 10.464664459228516, 7.107429504394531)
+local PLOT7_POS = Vector3.new(-476.7524719238281, 10.464664459228516, 114.10742950439453)
+local AUTOPLAY_PLOT3_POS = Vector3.new(-475.06, -7.00, 85.58)
+local AUTOPLAY_PLOT7_POS = Vector3.new(-475.06, -7.00, 34.89)
+local FINAL_POS1 = Vector3.new(-483.59, -5.04, 104.24)
+local FINAL_POS2 = Vector3.new(-483.51, -5.10, 18.89)
+local CHECKPOINT_A = Vector3.new(-472.60, -7.00, 57.52)
+local CHECKPOINT_B1 = Vector3.new(-472.65, -7.00, 95.69)
+local CHECKPOINT_B2 = Vector3.new(-471.76, -7.00, 26.22)
+local TARGET_POS = Vector3.new(-9999, -6.50, 62.32)
+
+local POSITION_1 = Vector3.new(-476.48, -6.28, 92.73)
+local POSITION_2 = Vector3.new(-483.12, -4.95, 94.80)
+local POSITION_R1 = Vector3.new(-476.16, -6.52, 25.62)
+local POSITION_R2 = Vector3.new(-483.04, -5.09, 23.14)
+
+Float = {Enabled = false, platform = nil, lockedHeight = nil, heartbeatConn = nil, characterConn = nil, gui = nil, btn = nil}
+Taunt = {Enabled = false, gui = nil, btn = nil}
+SpeedVisual = {Enabled = false, speedBB = nil, heartbeatConn = nil}
+Fov = {Enabled = false, loopConn = nil}
+TpDown = {Enabled = false, btn = nil, gui = nil}
+AutoMedusa = {Enabled = false, medusaPart = nil, lastUse = 0, initialized = false}
+InfiniteJump = {Enabled = true, jumpForce = 54, clampFallSpeed = 130}
+
+local isMobile = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+
+local function createSpeedVisual()
+    local char = lp.Character or lp.CharacterAdded:Wait()
+    local hrp = char:WaitForChild("HumanoidRootPart")
+    if SpeedVisual.speedBB then SpeedVisual.speedBB:Destroy() end
+    SpeedVisual.speedBB = Instance.new("BillboardGui")
+    SpeedVisual.speedBB.Adornee = hrp
+    SpeedVisual.speedBB.Size = UDim2.new(0,120,0,36)
+    SpeedVisual.speedBB.StudsOffset = Vector3.new(0,4.5,0)
+    SpeedVisual.speedBB.AlwaysOnTop = true
+    SpeedVisual.speedBB.Parent = hrp
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1,0,1,0)
+    lbl.BackgroundTransparency = 1
+    lbl.TextColor3 = Color3.new(1,1,1)
+    lbl.TextStrokeTransparency = 0
+    lbl.TextScaled = true
+    lbl.Text = "Speed: 0"
+    lbl.Parent = SpeedVisual.speedBB
+end
+
+local function enableSpeedVisual()
+    if SpeedVisual.Enabled then return end
+    SpeedVisual.Enabled = true
+    if lp.Character then createSpeedVisual() end
+    lp.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        if SpeedVisual.Enabled then createSpeedVisual() end
+    end)
+    SpeedVisual.heartbeatConn = RunService.Heartbeat:Connect(function()
+        if not SpeedVisual.Enabled then return end
+        local char = lp.Character
+        if not char then return end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        if not SpeedVisual.speedBB or not SpeedVisual.speedBB.Parent then createSpeedVisual() end
+        local lbl = SpeedVisual.speedBB and SpeedVisual.speedBB:FindFirstChildOfClass("TextLabel")
+        if not lbl then return end
+        local v = hrp.AssemblyLinearVelocity
+        lbl.Text = "Speed: "..math.floor(Vector3.new(v.X,0,v.Z).Magnitude)
+    end)
+end
+
+local function disableSpeedVisual()
+    if not SpeedVisual.Enabled then return end
+    SpeedVisual.Enabled = false
+    if SpeedVisual.speedBB then SpeedVisual.speedBB:Destroy() end
+    if SpeedVisual.heartbeatConn then SpeedVisual.heartbeatConn:Disconnect() end
+end
+
+local function enableFov()
+    if Fov.Enabled then return end
+    Fov.Enabled = true
+    Fov.loopConn = RunService.Heartbeat:Connect(function()
+        if not Fov.Enabled then return end
+        local cam = workspace.CurrentCamera
+        if cam then cam.FieldOfView = 120 end
+    end)
+end
+
+local function disableFov()
+    if not Fov.Enabled then return end
+    Fov.Enabled = false
+    if Fov.loopConn then Fov.loopConn:Disconnect() end
+end
+
+local function createTauntUI()
+    Taunt.gui = Instance.new("ScreenGui")
+    Taunt.gui.Name = "TauntUI"
+    Taunt.gui.ResetOnSpawn = false
+    Taunt.gui.Enabled = false
+    Taunt.gui.Parent = CoreGui
+    Taunt.btn = Instance.new("TextButton")
+    Taunt.btn.Size = UDim2.new(0, 100, 0, 40)
+    Taunt.btn.Position = UDim2.new(0.5, -50, 0.55, 0)
+    Taunt.btn.Text = "Taunt"
+    Taunt.btn.Font = Enum.Font.GothamBold
+    Taunt.btn.TextSize = 14
+    Taunt.btn.TextColor3 = Color3.new(1,1,1)
+    Taunt.btn.BackgroundColor3 = Color3.fromRGB(0,200,0)
+    Taunt.btn.AutoButtonColor = true
+    Taunt.btn.Parent = Taunt.gui
+    local uiCorner = Instance.new("UICorner")
+    uiCorner.CornerRadius = UDim.new(0,8)
+    uiCorner.Parent = Taunt.btn
+    if Config.Positions and Config.Positions.TauntBtn then
+        Taunt.btn.Position = UDim2.new(unpack(Config.Positions.TauntBtn))
+    end
+    local dragging, dragInput, dragStart, startPos
+    local function update(input)
+        local delta = input.Position - dragStart
+        Taunt.btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+    Taunt.btn.InputBegan:Connect(function(input)
+        if LockUIMove then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = Taunt.btn.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    Taunt.btn.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then update(input) end
+    end)
+    Taunt.btn.MouseButton1Click:Connect(function()
+        if not Taunt.Enabled then return end
+        local channel = TextChatService.TextChannels:FindFirstChild("RBXGeneral")
+        if channel then pcall(function() channel:SendAsync("/irsh On Top") end) end
+        Taunt.btn.BackgroundColor3 = Color3.fromRGB(100,100,100)
+        Taunt.btn.Text = "Sent!"
+        task.wait(1)
+        Taunt.btn.BackgroundColor3 = Color3.fromRGB(0,200,0)
+        Taunt.btn.Text = "Taunt"
+    end)
+end
+
+local function enableTaunt()
+    if Taunt.Enabled then return end
+    Taunt.Enabled = true
+    if not Taunt.gui then createTauntUI() end
+    Taunt.gui.Enabled = true
+end
+
+local function disableTaunt()
+    if not Taunt.Enabled then return end
+    Taunt.Enabled = false
+    if Taunt.gui then Taunt.gui.Enabled = false end
+end
+
+local function createFloatUI()
+    Float.gui = Instance.new("ScreenGui")
+    Float.gui.Name = "FloatUI"
+    Float.gui.ResetOnSpawn = false
+    Float.gui.Enabled = false
+    Float.gui.Parent = CoreGui
+    Float.btn = Instance.new("TextButton")
+    Float.btn.Size = UDim2.new(0,100,0,40)
+    Float.btn.Position = UDim2.new(0.5,-50,0.6,0)
+    Float.btn.Text = "Float: OFF"
+    Float.btn.Font = Enum.Font.GothamBold
+    Float.btn.TextSize = 14
+    Float.btn.TextColor3 = Color3.new(1,1,1)
+    Float.btn.BackgroundColor3 = Color3.fromRGB(0,160,200)
+    Float.btn.AutoButtonColor = true
+    Float.btn.Parent = Float.gui
+    local uiCorner = Instance.new("UICorner")
+    uiCorner.CornerRadius = UDim.new(0,8)
+    uiCorner.Parent = Float.btn
+    if Config.Positions and Config.Positions.FloatBtn then
+        Float.btn.Position = UDim2.new(unpack(Config.Positions.FloatBtn))
+    end
+    local dragging, dragInput, dragStart, startPos
+    local function update(input)
+        local delta = input.Position - dragStart
+        Float.btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+    Float.btn.InputBegan:Connect(function(input)
+        if LockUIMove then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = Float.btn.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    Float.btn.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then update(input) end
+    end)
+    Float.btn.MouseButton1Click:Connect(function()
+        if not Float.Enabled then return end
+        Float.Enabled = not Float.Enabled
+        Float.btn.Text = Float.Enabled and "Float: ON" or "Float: OFF"
+        if Float.Enabled then startFloat() else stopFloat() end
+    end)
+end
+
+local floatConn = nil
+local FLOAT_HEIGHT = 7
+local floatTargetY = nil
+local floatActive = false
+
+local function startFloat()
+    if floatActive then return end
+    local c = lp.Character
+    if not c then return end
+    local r = c:FindFirstChild("HumanoidRootPart")
+    if not r then return end
+    floatTargetY = r.Position.Y + FLOAT_HEIGHT
+    floatActive = true
+    if floatConn then floatConn:Disconnect() end
+    floatConn = RunService.Heartbeat:Connect(function()
+        if not Float.Enabled or not floatActive then
+            return
+        end
+        local char = lp.Character
+        if not char then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
+        local diff = floatTargetY - root.Position.Y
+        if math.abs(diff) > 0.05 then
+            root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, diff * 12, root.AssemblyLinearVelocity.Z)
+        end
+    end)
+end
+
+local function stopFloat()
+    floatActive = false
+    if floatConn then
+        floatConn:Disconnect()
+        floatConn = nil
+    end
+    local c = lp.Character
+    if c then
+        local r = c:FindFirstChild("HumanoidRootPart")
+        if r then
+            r.AssemblyLinearVelocity = Vector3.new(r.AssemblyLinearVelocity.X, -150, r.AssemblyLinearVelocity.Z)
+        end
+    end
+end
+
+local function enableFloat()
+    if Float.Enabled then return end
+    Float.Enabled = true
+    if not Float.gui then createFloatUI() end
+    Float.gui.Enabled = true
+    if Float.btn then Float.btn.Text = "Float: ON" end
+    startFloat()
+end
+
+local function disableFloat()
+    if not Float.Enabled then return end
+    Float.Enabled = false
+    if Float.gui then Float.gui.Enabled = false end
+    if Float.btn then Float.btn.Text = "Float: OFF" end
+    stopFloat()
+end
+
+local function tpDownAction()
+    local hrp = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+    if hrp then
+        local pos = hrp.Position
+        hrp.CFrame = CFrame.new(pos.X, -6.84, pos.Z)
+    end
+end
+
+local function createTpDownUI()
+    TpDown.gui = Instance.new("ScreenGui")
+    TpDown.gui.Name = "TpDownUI"
+    TpDown.gui.ResetOnSpawn = false
+    TpDown.gui.Enabled = false
+    TpDown.gui.Parent = CoreGui
+    TpDown.btn = Instance.new("TextButton")
+    TpDown.btn.Size = UDim2.new(0,100,0,40)
+    TpDown.btn.Position = UDim2.new(0.5,-50,0.65,0)
+    TpDown.btn.Text = "Tp Down"
+    TpDown.btn.Font = Enum.Font.GothamBold
+    TpDown.btn.TextSize = 14
+    TpDown.btn.TextColor3 = Color3.new(1,1,1)
+    TpDown.btn.BackgroundColor3 = Color3.fromRGB(0,200,0)
+    TpDown.btn.AutoButtonColor = true
+    TpDown.btn.Parent = TpDown.gui
+    local uiCorner = Instance.new("UICorner")
+    uiCorner.CornerRadius = UDim.new(0,8)
+    uiCorner.Parent = TpDown.btn
+    if Config.Positions and Config.Positions.TpDownBtn then
+        TpDown.btn.Position = UDim2.new(unpack(Config.Positions.TpDownBtn))
+    end
+    local dragging, dragInput, dragStart, startPos
+    local function update(input)
+        local delta = input.Position - dragStart
+        TpDown.btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+    TpDown.btn.InputBegan:Connect(function(input)
+        if LockUIMove then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = TpDown.btn.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    TpDown.btn.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then update(input) end
+    end)
+    TpDown.btn.MouseButton1Click:Connect(function()
+        tpDownAction()
+    end)
+end
+
+local function enableTpDown()
+    if TpDown.Enabled then return end
+    TpDown.Enabled = true
+    if not TpDown.gui then createTpDownUI() end
+    TpDown.gui.Enabled = true
+end
+
+local function disableTpDown()
+    if not TpDown.Enabled then return end
+    TpDown.Enabled = false
+    if TpDown.gui then TpDown.gui.Enabled = false end
+end
+
+local function initAutoMedusa()
+    if AutoMedusa.initialized then return end
+    AutoMedusa.initialized = true
+    
+    local MEDUSA_RADIUS = 10
+    local SPAM_DELAY = 0.15
+    
+    local function createRadius()
+        if AutoMedusa.medusaPart then AutoMedusa.medusaPart:Destroy() end
+        AutoMedusa.medusaPart = Instance.new("Part")
+        AutoMedusa.medusaPart.Name = "MedusaRadius"
+        AutoMedusa.medusaPart.Anchored = true
+        AutoMedusa.medusaPart.CanCollide = false
+        AutoMedusa.medusaPart.Transparency = 1
+        AutoMedusa.medusaPart.Material = Enum.Material.Neon
+        AutoMedusa.medusaPart.Color = Color3.fromRGB(255, 0, 0)
+        AutoMedusa.medusaPart.Shape = Enum.PartType.Cylinder
+        AutoMedusa.medusaPart.Size = Vector3.new(0.05, MEDUSA_RADIUS*2, MEDUSA_RADIUS*2)
+        AutoMedusa.medusaPart.Parent = workspace
+    end
+    
+    local function isMedusaEquipped()
+        local char = lp.Character
+        if not char then return nil end
+        for _, tool in ipairs(char:GetChildren()) do
+            if tool:IsA("Tool") and tool.Name == "Medusa's Head" then
+                return tool
+            end
+        end
+        return nil
+    end
+    
+    createRadius()
+    
+    RunService.RenderStepped:Connect(function()
+        if not AutoMedusa.Enabled then
+            if AutoMedusa.medusaPart then AutoMedusa.medusaPart.Transparency = 1 end
+            return
+        end
+        if AutoMedusa.medusaPart then AutoMedusa.medusaPart.Transparency = 0.75 end
+        local char = lp.Character
+        if not char then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        AutoMedusa.medusaPart.CFrame = CFrame.new(root.Position + Vector3.new(0, -2.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
+    end)
+    
+    RunService.Heartbeat:Connect(function()
+        if not AutoMedusa.Enabled then return end
+        local char = lp.Character
+        if not char then return end
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        local tool = isMedusaEquipped()
+        if not tool then return end
+        if tick() - AutoMedusa.lastUse < SPAM_DELAY then return end
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= lp then
+                local pChar = plr.Character
+                local pRoot = pChar and pChar:FindFirstChild("HumanoidRootPart")
+                if pRoot then
+                    if (pRoot.Position - root.Position).Magnitude <= MEDUSA_RADIUS then
+                        tool:Activate()
+                        AutoMedusa.lastUse = tick()
+                        break
+                    end
+                end
+            end
+        end
+    end)
+end
+
+local function enableAutoMedusa()
+    if AutoMedusa.Enabled then return end
+    AutoMedusa.Enabled = true
+    initAutoMedusa()
+end
+
+local function disableAutoMedusa()
+    if not AutoMedusa.Enabled then return end
+    AutoMedusa.Enabled = false
+end
+
+local function enableInfJump()
+    if InfiniteJump.Enabled then return end
+    InfiniteJump.Enabled = true
+end
+
+local function disableInfJump()
+    if not InfiniteJump.Enabled then return end
+    InfiniteJump.Enabled = false
+end
+
+UserInputService.JumpRequest:Connect(function()
+    if not InfiniteJump.Enabled then return end
+    local character = lp.Character
+    local hrp = character and character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    hrp.AssemblyLinearVelocity = Vector3.new(
+        hrp.AssemblyLinearVelocity.X,
+        InfiniteJump.jumpForce,
+        hrp.AssemblyLinearVelocity.Z
+    )
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not InfiniteJump.Enabled then return end
+    local character = lp.Character
+    local hrp = character and character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    if hrp.AssemblyLinearVelocity.Y < -InfiniteJump.clampFallSpeed then
+        hrp.AssemblyLinearVelocity = Vector3.new(
+            hrp.AssemblyLinearVelocity.X,
+            -InfiniteJump.clampFallSpeed,
+            hrp.AssemblyLinearVelocity.Z
+        )
+    end
+end)
+
+local function saveConfig()
+    local saveData = {Toggles = {}, Positions = {}, Speeds = {}, AutoSteal = {}, Keybinds = {}, Other = {}, Lagger = {}}
+    for k, v in pairs(ToggleStates) do saveData.Toggles[k] = v end
+    for k, v in pairs(Keybinds) do saveData.Keybinds[k] = v end
+    if ToggleIcon then saveData.Positions.ToggleIcon = {ToggleIcon.Position.X.Scale, ToggleIcon.Position.X.Offset, ToggleIcon.Position.Y.Scale, ToggleIcon.Position.Y.Offset} end
+    if MainFrame then saveData.Positions.MainFrame = {MainFrame.Position.X.Scale, MainFrame.Position.X.Offset, MainFrame.Position.Y.Scale, MainFrame.Position.Y.Offset} end
+    if BatAimbot and BatAimbot.btn then saveData.Positions.BatAimbotBtn = {BatAimbot.btn.Position.X.Scale, BatAimbot
